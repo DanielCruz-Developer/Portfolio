@@ -151,8 +151,9 @@ PROJECTS_SECTION = {
     "kicker": "Projects",
     "title_html": "The projects I've built.",
     "subtitle": (
-        "Each project opens an interactive walkthrough of how it works. "
-        "On a computer, hover a card to watch it run."
+        "From multi-agent pipelines to full-stack web apps and end-to-end automation "
+        "systems built from scratch to solve real-world bottlenecks. Dive into the "
+        "live demos and architecture breakdowns below."
     ),
 }
 
@@ -186,7 +187,6 @@ PROJECTS = [
         "icon": "Projects/assets/desktop-manager/app-icon-256.png",
         "accent": "#2F6B9A",
         "category": "Desktop app",
-        "status": "In development",
         "year": "2026",
         "stack": ["C#", ".NET 10", "WPF", "Win32 interop", "xUnit"],
         "metrics": [("8", "widgets")],
@@ -208,11 +208,32 @@ PROJECTS = [
         "icon": "Projects/assets/Tailored Cleaner/Tailored Cleaner.jpg",
         "accent": "#D9A07E",
         "category": "AI agents",
-        "status": "Working prototype",
         "year": "2026",
         "stack": ["Python", "BeeAI", "OpenRouter", "Multi-agent"],
         "metrics": [("7", "agents")],
         "features": ["Cost gate", "Self-checking drafts", "Keeps your CV layout", "PDF export"],
+    },
+    {
+        "title": "CRM Automation in Google Sheets",
+        "tagline": "15+ differently formatted provider sheets in, one clean table, a dashboard and commissions out.",
+        "description": (
+            "A telecom sales agency (ADK Telecom) gets its sales from many providers, each in "
+            "its own sheet with its own layout. Apps Script inside Google Sheets reads them "
+            "all, counts the services sold, calculates commissions by monthly level, and "
+            "stops for a human decision whenever the data looks wrong instead of guessing. "
+            "A custom menu runs it, a dashboard shows the result, and every rep gets a "
+            "private file with only their own sales."
+        ),
+        "page": "Projects/ADK CRM Automation.html",
+        "preview": "Projects/ADK CRM Automation.html#preview",
+        "icon": "Projects/assets/adk-crm/crm-icon-256.png",
+        "accent": "#1A73E8",
+        "category": "Automation",
+        "year": "2026",
+        "stack": ["Google Sheets", "Apps Script", "Sheet formulas"],
+        "metrics": [("15+", "provider sheets"), ("3,000+", "lines of script")],
+        "features": ["Messy data → clean table", "Dashboard", "Never guesses",
+                     "Private rep files"],
     },
 ]
 

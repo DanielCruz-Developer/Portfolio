@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Automation in Google Sheets | DanielC Portfolio</title>
+<meta name="description" content="A Google Sheets and Apps Script automation that turns 15+ differently formatted provider sheets into one clean table, a dashboard, commissions and private per-rep files.">
+<link rel="icon" href="assets/adk-crm/crm-icon-256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<script>
+  // #preview renders only the walkthrough, full-bleed. The portfolio's project
+  // cards load this page in a scaled iframe as a moving thumbnail.
+  if (location.hash === '#preview') document.documentElement.classList.add('preview');
+  document.documentElement.classList.add('js');
+</script>
+<style>
+/* ===================================================================
+   Tokens, taken from the ADK logo: navy #0F2747 and signal blues.
+     --flow  signal blue: data moving through the pipeline
+     --mark  mint: finished, priced, approved
+     --halt  coral: flagged rows that wait for a human
+   =================================================================== */
+:root{
+  --bg:#F6F9FC; --bg2:#EDF3FA; --panel:#FFFFFF; --panel2:#F3F7FC;
+  --line:#D3DFEC; --line-soft:#E3ECF5;
+  --txt:#12263F; --txt2:#40566F; --txt3:#53687F;
+  --flow:#1A73E8; --mark:#0B8043; --halt:#D93025;
+  --flow-ghost:rgba(26,115,232,.09); --mark-ghost:rgba(15,157,88,.10); --halt-ghost:rgba(217,48,37,.08);
+  --glow:0 0 0 1px rgba(26,115,232,.28), 0 6px 20px -8px rgba(26,115,232,.4);
+  --shadow:0 24px 50px -30px rgba(18,38,63,.28), 0 1px 0 0 rgba(255,255,255,.9) inset;
+  --grid-dot:rgba(26,115,232,.13); --glass:rgba(255,255,255,.75);
+  --sans:Archivo,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:var(--flow);text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding-inline:28px}
+::selection{background:var(--flow);color:#fff}
+:focus-visible{outline:2px solid var(--flow);outline-offset:3px;border-radius:8px}
+
+/* ---------- top bar ---------- */
+.top{position:fixed;inset:0 0 auto;z-index:50;height:64px;display:flex;align-items:center;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+.top.scrolled{background:rgba(246,249,252,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;width:100%}
+.back{display:inline-flex;align-items:center;gap:8px;font:500 13.5px var(--mono);color:var(--txt2);padding:8px 12px 8px 8px;border-radius:10px;transition:color .2s,background .2s}
+.back:hover{color:var(--txt);background:var(--glass)}
+.back svg{transition:transform .2s}.back:hover svg{transform:translateX(-3px)}
+.logo{font:600 16px var(--mono);color:var(--txt);letter-spacing:-.02em}
+.logo span{color:#C05621}.logo em{color:var(--txt2);font-style:normal;font-weight:400}
+.top nav{margin-left:auto;display:flex;gap:4px}
+.top nav a{font:500 13px var(--mono);color:var(--txt2);padding:8px 12px;border-radius:8px;transition:color .2s,background .2s}
+.top nav a:hover{color:var(--txt);background:var(--glass)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;padding:146px 0 64px;overflow:hidden;text-align:center}
+.bloom{position:absolute;inset:-20% -10% auto;height:860px;pointer-events:none;
+  background:radial-gradient(38% 48% at 50% 30%,rgba(26,115,232,.16),transparent 70%),
+             radial-gradient(28% 38% at 22% 58%,rgba(66,133,244,.12),transparent 70%),
+             radial-gradient(28% 38% at 80% 52%,rgba(15,157,88,.13),transparent 70%);
+  filter:blur(10px);animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{to{transform:scale(1.08) translateY(20px)}}
+.hero-grid{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(var(--grid-dot) 1.4px,transparent 1.4px);background-size:22px 22px;
+  mask-image:radial-gradient(ellipse 70% 60% at 50% 35%,#000 20%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 35%,#000 20%,transparent 75%)}
+.hero-in{position:relative;display:flex;flex-direction:column;align-items:center}
+.hero-logo{width:min(260px,62vw);margin-bottom:28px;padding:16px 22px;background:#fff;border-radius:22px;box-shadow:0 30px 60px -22px rgba(23,105,209,.65),0 0 0 1px rgba(255,255,255,.08);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{translate:0 -8px}}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font:500 12.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--flow);border:1px solid rgba(26,115,232,.35);background:var(--flow-ghost);padding:7px 16px;border-radius:999px;margin:0 0 22px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--mark);animation:ping 2.2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(15,157,88,.5)}60%,100%{box-shadow:0 0 0 7px rgba(15,157,88,0)}}
+h1{font:700 clamp(40px,7vw,78px)/1.1 var(--sans);letter-spacing:-.035em;margin:0 0 18px;padding-bottom:.06em;
+  color:var(--txt)}
+.lead{max-width:690px;font-size:clamp(16.5px,1.8vw,19px);color:var(--txt2);margin:0 0 32px}
+.lead strong{color:var(--txt);font-weight:600}
+.cta{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-bottom:30px}
+.btn{display:inline-flex;align-items:center;gap:9px;font:600 14.5px var(--sans);padding:13px 24px;border-radius:12px;cursor:pointer;border:1px solid transparent;transition:transform .2s,box-shadow .25s,background .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+.btn-p{background:linear-gradient(135deg,#1B67D1,#1257B8);color:#fff;box-shadow:0 10px 30px -10px rgba(23,105,209,.85)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 16px 40px -10px rgba(23,105,209,.95);color:#fff}
+.btn-g{background:var(--glass);color:var(--txt);border-color:var(--line)}
+.btn-g:hover{border-color:var(--flow);transform:translateY(-2px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;list-style:none;padding:0;margin:0}
+.chips li{font:500 12.5px var(--mono);color:var(--txt2);border:1px solid var(--line);background:var(--glass);padding:6px 13px;border-radius:999px}
+
+/* ---------- sections ---------- */
+.sec{padding:96px 0;position:relative}
+.sec-alt{background:var(--bg2);border-block:1px solid var(--line-soft)}
+.sec-head{max-width:720px;margin-bottom:40px}
+.kicker{font:700 12px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--flow);margin:0 0 14px;display:flex;align-items:center;gap:12px}
+.kicker::before{content:"";width:28px;height:1px;background:currentColor}
+h2{font:700 clamp(30px,4.2vw,46px)/1.08 var(--sans);letter-spacing:-.025em;margin:0}
+.sub{color:var(--txt2);font-size:17px;margin:16px 0 0}
+
+/* ---------- numbers ---------- */
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:16px}
+.num{padding:22px 24px;border:1px solid var(--line);border-radius:18px;background:var(--glass)}
+.num b{display:block;font:700 34px/1.1 var(--sans);letter-spacing:-.02em;color:var(--flow)}
+.num span{font:500 12px var(--mono);color:var(--txt2);letter-spacing:.04em}
+.note{margin:40px auto 0;max-width:720px;text-align:center;font:12.5px/1.7 var(--mono);color:var(--txt3)}
+
+footer{padding:60px 0 70px;text-align:center;border-top:1px solid var(--line-soft)}
+footer p{margin:14px 0 0;font:12.5px var(--mono);color:var(--txt3)}
+
+@media (prefers-reduced-motion:no-preference){
+  .js [data-rv]{opacity:0;transform:translateY(24px);transition:opacity .7s ease var(--d,0s),transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0s)}
+  .js [data-rv].in{opacity:1;transform:none}
+}
+/* the mess */
+.mess{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 22px;margin-top:8px}
+.fr{display:flex;flex-direction:column;gap:10px}
+.frag{background:#fff;color:#202124;font:11px Arial,sans-serif;border-radius:8px;overflow:hidden;box-shadow:0 14px 30px -18px rgba(0,0,0,.8);transform:rotate(var(--r,0deg));border:1px solid #d0d4da}
+.fr:nth-child(1){--r:-.7deg}.fr:nth-child(2){--r:.6deg}.fr:nth-child(3){--r:-.4deg}.fr:nth-child(4){--r:.5deg}.fr:nth-child(5){--r:-.6deg}.fr:nth-child(6){--r:.4deg}
+.frag-h{display:flex;align-items:center;gap:7px;padding:6px 10px;background:#f1f3f4;border-bottom:1px solid #dadce0;font:700 11px Arial;color:#3c4043}
+.frag-h::before{content:"";width:8px;height:10px;border-radius:2px;background:#0f9d58}
+.frag table{border-collapse:collapse;width:100%}
+.frag td,.frag th{border:1px solid #e2e3e3;padding:3px 7px;white-space:nowrap;text-align:left;font-weight:400;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.frag th{background:#f8f9fa;color:#5f6368;font-size:11px}
+.frag td.m{background:#fff4d6}.frag td.r{background:#fce8e6;color:#c5221f;font-weight:700}.frag td.g{background:#e8f0fe}
+.frag td.w{white-space:normal;max-width:none;line-height:1.35;font-size:11px;color:#3c4043}
+.fr-n{font:500 14px/1.5 var(--sans);color:#B3261E;display:block}
+.fr-n::before{content:"⚠ ";font-weight:700}
+.fr-n em{font-style:italic;font-weight:600}
+.mess-foot{margin:0 0 30px;padding:18px 22px;border:1px dashed var(--line);border-radius:14px;display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:center;font:500 12.5px var(--mono);color:var(--txt2);background:var(--glass)}
+.mess-foot b{color:var(--halt)}
+/* trust */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+.lg{flex:1;min-width:200px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.lg b{display:block;font:700 15px var(--sans);margin-bottom:4px}
+.lg span{font-size:13px;color:var(--txt2)}
+.lg.ok{border-color:rgba(94,224,176,.5)}.lg.ok b{color:var(--mark)}
+.lg.fl{border-color:rgba(255,138,115,.5)}.lg.fl b{color:var(--halt)}
+.lg.bl{border-color:rgba(63,162,255,.5)}.lg.bl b{color:var(--flow)}
+.rules{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel)}
+.rule{display:grid;grid-template-columns:1.1fr 1.3fr 232px;gap:18px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line-soft)}
+.rule .out{justify-self:start}
+@media (max-width:860px){.rule{grid-template-columns:1fr;gap:8px}.rule.head{display:none}}
+.rule:last-child{border-bottom:0}
+.rule.head{font:700 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--txt3);background:var(--panel2)}
+.rule .s{font:600 14px/1.35 var(--sans);color:var(--txt)}
+.rule .d{font-size:13.5px;color:var(--txt2)}
+.out{font:700 11px var(--mono);letter-spacing:.06em;padding:5px 11px;border-radius:999px;white-space:nowrap;border:1px solid}
+.out.bl{color:var(--flow);border-color:var(--flow);background:var(--flow-ghost)}
+.out.fl{color:var(--halt);border-color:var(--halt);background:var(--halt-ghost)}
+.out.ok{color:var(--mark);border-color:var(--mark);background:var(--mark-ghost)}
+.also{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.al{position:relative;padding:24px 22px 20px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.al::before{content:"";position:absolute;left:22px;top:0;width:36px;height:3px;border-radius:0 0 3px 3px;background:var(--flow)}
+.al h3{font:650 16.5px/1.25 var(--sans);margin:0 0 6px}
+.al p{margin:0;font-size:13.5px;color:var(--txt2)}
+.al code{font:12px var(--mono);color:var(--mark)}
+
+/* ===== v3 ===== */
+h1{font-size:clamp(38px,6.2vw,70px)}
+.built{display:inline-flex;align-items:center;gap:12px;margin-top:26px;font:500 12px var(--mono);color:var(--txt3)}
+.built img{height:26px;width:auto;background:#fff;border-radius:6px;padding:3px 7px}
+.stats{padding:0 0 8px;margin-top:-8px}
+.stats .nums{margin-top:0}
+.num{display:flex;flex-direction:column;gap:6px}
+.num b{font-size:36px}
+.num span{font:600 12.5px var(--mono);color:var(--txt);letter-spacing:.02em}
+.num small{font:400 13.5px/1.5 var(--sans);color:var(--txt2)}
+@media (max-width:900px){.nums{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.nums{grid-template-columns:1fr}}
+@media (max-width:700px){.wrap{padding-inline:18px}.top nav{display:none}.hero{padding:118px 0 48px}.sec{padding:72px 0}}
+
+/* ===================================================================
+   THE FILM  (a 1080x608 canvas, scaled to fit like a video)
+   =================================================================== */
+.film{max-width:1080px;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid #1d3d68;background:#0F2747;box-shadow:0 40px 80px -40px rgba(11,31,58,.65)}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;color:#fff;font-family:var(--sans);
+  background-color:#0F2747;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cpath d='M119.5 0V40M0 39.5H120' stroke='white' stroke-opacity='0.07' fill='none'/%3E%3C/svg%3E")}
+.cv{position:absolute;left:0;top:0;width:1080px;height:608px;transform-origin:0 0}
+.sc{position:absolute;inset:0;padding:36px 46px;display:none}
+.sc.on{display:block}
+.fk{font:700 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#8DBBFF}
+.ft{font:700 40px/1.08 var(--sans);letter-spacing:-.025em;margin:10px 0 0;max-width:620px}
+.fs{font:400 16px/1.5 var(--sans);color:#B9CBE4;max-width:560px;margin:10px 0 0}
+.sc.on .a{animation:fUp .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:var(--d,0s)}
+.sc.on .p{animation:fPop .55s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:var(--d,0s)}
+@keyframes fUp{from{opacity:0;transform:translateY(22px)}}
+@keyframes fPop{from{opacity:0;transform:scale(.55)}}
+@keyframes fFloat{50%{translate:0 -8px}}
+@keyframes fLand{from{opacity:0;transform:translate(var(--sx,-320px),var(--sy,0)) rotate(var(--sr,-8deg)) scale(.9)}}
+@keyframes fFill{from{width:0}}
+
+/* scene 1: the question */
+.q{position:absolute;left:50%;top:50%;translate:-50% -50%;width:520px;text-align:center;font:700 44px/1.12 var(--sans);letter-spacing:-.025em;z-index:3;text-shadow:0 4px 30px rgba(11,31,58,.9)}
+.q em{font-style:normal;color:#7FD6A4}
+.ms{position:absolute;width:118px;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 14px 28px -12px rgba(0,0,0,.7);rotate:var(--r,0deg)}
+.sc.on .ms{animation:fPop .5s cubic-bezier(.2,.9,.3,1.2) backwards var(--d),fFloat 6s ease-in-out infinite calc(var(--d) + .5s)}
+.ms .h{height:17px;padding:0 6px;display:flex;align-items:center;font:700 7.5px Arial;color:#fff;background:var(--c,#0f9d58);letter-spacing:.02em}
+.ms i{display:block;height:6px;margin:6px 7px;border-radius:2px;background:#dde2e8;width:var(--w,70%)}
+.ms i.x{background:#f6c9c4}
+.cnt{position:absolute;left:0;right:0;top:562px;text-align:center;font:600 15px var(--mono);color:#B9CBE4;letter-spacing:.04em}
+.cnt b{color:#fff;font-size:22px}
+
+/* scene 2: three formats */
+.trio{position:absolute;left:46px;right:46px;top:186px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.pc{background:#fff;color:#202124;border-radius:10px;overflow:hidden;font-family:Arial,sans-serif;box-shadow:0 18px 36px -16px rgba(0,0,0,.7)}
+.pc .h{padding:10px 14px;background:#f1f3f4;border-bottom:1px solid #dadce0;font:700 12px Arial;color:#3c4043;display:flex;align-items:center;gap:8px}
+.pc .h::before{content:"";width:9px;height:12px;border-radius:2px;background:#0f9d58}
+.pc table{border-collapse:collapse;width:100%;font-size:16px}
+.pc th,.pc td{border:1px solid #e2e3e3;padding:11px 12px;text-align:left;font-weight:400}
+.pc th{background:#f8f9fa;color:#5f6368;font-size:12.5px}
+.pc td.hi{background:#fff4d6;font-weight:700}
+.pc td.w{white-space:normal;font-size:14px;line-height:1.45;color:#3c4043}
+.pc .body{padding:0}
+.ans{margin-top:20px;display:flex;align-items:center;gap:10px;font:500 13px var(--mono);color:#B9CBE4}
+.ans b{font:700 34px var(--sans);color:#fff;background:rgba(127,214,164,.18);border:1px solid #7FD6A4;border-radius:10px;padding:2px 14px}
+.ans b.q2{background:rgba(255,196,86,.16);border-color:#FFC456;color:#FFC456}
+.closer{position:absolute;left:46px;right:46px;top:492px;font:700 26px/1.2 var(--sans);letter-spacing:-.015em;color:#fff}
+.closer span{color:#FFC456}
+
+/* scene 3: by hand */
+.hand{position:absolute;left:46px;top:176px;width:560px;background:#fff;border-radius:10px;overflow:hidden;color:#202124;font-family:Arial,sans-serif;box-shadow:0 18px 36px -16px rgba(0,0,0,.7)}
+.hand table{border-collapse:collapse;width:100%;font-size:15px}
+.hand td,.hand th{border:1px solid #e2e3e3;padding:0 12px;height:42px;text-align:left;font-weight:400;white-space:nowrap}
+.hand th{background:#f8f9fa;color:#5f6368;font-size:11px}
+.hand td.bad{background:#fce8e6;color:#c5221f;font-weight:700}
+.hand td.cp{background:#e8f0fe;color:#174ea6}
+.hand .bar{height:30px;background:#f9fbfd;border-bottom:1px solid #e1e3e6;display:flex;align-items:center;gap:8px;padding:0 14px;font:12px Arial;color:#5f6368}
+.cur{position:absolute;width:24px;height:24px;z-index:6;filter:drop-shadow(0 3px 5px rgba(0,0,0,.5))}
+.sc.on .cur3{animation:cur3 5s ease-in-out infinite}
+@keyframes cur3{0%{translate:80px 300px}15%{translate:150px 235px}30%{translate:430px 255px}45%{translate:200px 300px}60%{translate:470px 330px}80%{translate:230px 365px}100%{translate:80px 300px}}
+.tot{position:absolute;left:640px;top:176px;width:394px;padding:20px 22px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+.tot small{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8DBBFF}
+.flk{position:relative;height:66px;margin-top:6px}
+.flk b{position:absolute;left:0;top:0;font:700 56px/1.1 var(--sans);opacity:0;letter-spacing:-.03em}
+.sc.on .flk b{animation:fFlick 3.3s linear infinite}
+.sc.on .flk b:nth-child(2){animation-delay:1.1s}.sc.on .flk b:nth-child(3){animation-delay:2.2s}
+@keyframes fFlick{0%,31%{opacity:1}34%,100%{opacity:0}}
+.tot p{margin:0;font:500 13px/1.5 var(--sans);color:#FFC456}
+.chores{position:absolute;left:640px;top:352px;width:394px;display:flex;flex-direction:column;gap:7px}
+.chores div{display:flex;gap:10px;align-items:center;font:500 13.5px/1.3 var(--sans);color:#D6E3F6;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05)}
+.chores div::before{content:"\21BB";color:#FFC456;font-weight:700}
+.steps4{position:absolute;left:640px;top:370px;width:394px;display:flex;flex-wrap:wrap;gap:8px}
+.steps4 span{font:600 13px var(--mono);padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.25);color:#D6E3F6;background:rgba(255,255,255,.05)}
+.clock{position:absolute;left:640px;top:526px;display:flex;align-items:center;gap:14px;font:500 14px/1.5 var(--sans);color:#B9CBE4;width:394px}
+.clock svg{flex:none}
+.clock .hnd{transform-origin:50% 50%}
+.sc.on .clock .hnd{animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* scene 4: one click */
+.win{position:absolute;left:46px;top:176px;width:372px;height:300px;background:#fff;border-radius:10px;overflow:visible;color:#202124;font-family:Arial,sans-serif;box-shadow:0 18px 36px -16px rgba(0,0,0,.7)}
+.win .tb{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f9fbfd;border-radius:10px 10px 0 0;font-size:13px;color:#1f1f1f}
+.win .mb{position:relative;display:flex;gap:2px;padding:2px 8px 5px;background:#f9fbfd;border-bottom:1px solid #e1e3e6;font-size:12.5px;color:#444}
+.win .mb span{padding:4px 8px;border-radius:4px}
+.win .mb span.crm{background:#e9eef6;color:#041e49;font-weight:700}
+.sc.on .win .mb span.crm{animation:crmOn 4.2s linear forwards}
+@keyframes crmOn{0%,18%{background:#e9eef6}19%,58%{background:#d3e3fd}59%,100%{background:#e9eef6}}
+.dd{position:absolute;left:176px;top:30px;width:176px;background:#fff;border:1px solid #dadce0;border-radius:6px;box-shadow:0 6px 18px rgba(60,64,67,.35);padding:7px 0;z-index:5;opacity:0}
+.sc.on .dd{animation:ddIn 4.2s linear forwards}
+@keyframes ddIn{0%,19%{opacity:0;transform:translateY(-6px)}22%,58%{opacity:1;transform:none}62%,100%{opacity:0}}
+.dd i{display:block;height:7px;border-radius:3px;background:#e3e6ea;margin:9px 14px}
+.dd div{margin:2px 0;padding:7px 14px;font:700 12.5px Arial;color:#174ea6;background:#e8f0fe}
+.win .gb{height:200px;background:repeating-linear-gradient(#fff 0 22px,#eceff1 22px 23px);position:relative;border-radius:0 0 10px 10px;overflow:hidden}
+.win .gb::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 78px,#eceff1 78px 79px)}
+.ldg{position:absolute;left:24px;right:24px;top:70px;z-index:3;padding:14px 16px;border-radius:10px;background:#0B1F3A;color:#fff;font:600 13px var(--mono);opacity:0}
+.sc.on .ldg{animation:ldgIn 5.4s linear forwards}
+@keyframes ldgIn{0%,38%{opacity:0;transform:translateY(8px)}42%,70%{opacity:1;transform:none}76%,100%{opacity:0}}
+.ldg .tr{height:6px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:10px;overflow:hidden}
+.ldg .tr i{display:block;height:100%;background:#7FD6A4;width:100%}
+.sc.on .ldg .tr i{animation:fFill 2.2s linear 2.3s backwards}
+.cur4{translate:0 0}
+.sc.on .cur4{animation:cur4 4.6s ease-in-out forwards}
+@keyframes cur4{0%{translate:350px 430px}22%{translate:238px 222px}40%{translate:240px 224px}50%{translate:262px 304px}78%{translate:262px 306px}100%{translate:540px 480px;opacity:0}}
+.ct{position:absolute;left:452px;top:176px;right:46px;background:#fff;border-radius:10px;overflow:hidden;color:#202124;font-family:Arial,sans-serif;box-shadow:0 18px 36px -16px rgba(0,0,0,.7)}
+.ct .h{padding:9px 14px;background:#f1f3f4;border-bottom:1px solid #dadce0;font:700 12.5px Arial;color:#3c4043;display:flex;align-items:center;gap:8px}
+.ct .h::before{content:"";width:9px;height:12px;border-radius:2px;background:#0f9d58}
+.ct table{border-collapse:collapse;width:100%;font-size:13px}
+.ct th{background:#1a73e8;color:#fff;font-weight:700;font-size:12px;text-align:left;padding:7px 10px}
+.ct td{border-bottom:1px solid #eceff1;padding:0 10px;height:33px;white-space:nowrap}
+.sc.on .ct tbody tr{animation:fLand .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(4.3s + var(--i)*.2s)}
+.ct .pv{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.ct .lv{display:inline-block;padding:1px 9px;border-radius:9px;background:#e8f0fe;color:#174ea6;font-weight:700;font-size:11.5px}
+.ct .fg{color:#c5221f;font-weight:700}
+.ct tbody tr:nth-child(even){background:#f4f8fe}
+.ct th.n,.ct td.n{text-align:center}
+.ct tr.tf td{font-weight:700;border-top:2px solid #1a73e8;background:#eaf2fe;color:#12263F}
+.mx{position:absolute;inset:0;z-index:0;font:10.5px/23px Arial,sans-serif;color:#3c4043}
+.mx div{display:flex;height:23px;white-space:nowrap;overflow:hidden}
+.mx span{padding:0 6px;overflow:hidden;flex:none}
+.mx .r{background:#fce8e6;color:#c5221f;font-weight:700}.mx .y{background:#fff4d6}
+.sc.on .mx{animation:mxFade .8s ease 4.4s forwards}
+@keyframes mxFade{to{opacity:.18}}
+.cap4{position:absolute;left:46px;right:46px;top:526px;font:700 28px/1.15 var(--sans);letter-spacing:-.02em}
+.cap4 span{color:#7FD6A4}
+
+/* scene 5: dashboard */
+.kpi{position:absolute;left:46px;right:46px;top:170px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi div{background:#fff;color:#202124;border-radius:12px;padding:14px 18px;box-shadow:0 14px 28px -16px rgba(0,0,0,.7)}
+.kpi b{display:block;font:700 38px/1.1 Arial;color:#1a73e8}
+.kpi span{font:13px Arial;color:#5f6368}
+.kpi .g b{color:#137333}.kpi .r b{color:#c5221f}
+.dash{position:absolute;left:46px;right:46px;top:290px;display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.box{background:#fff;color:#202124;border-radius:12px;padding:14px 18px;box-shadow:0 14px 28px -16px rgba(0,0,0,.7)}
+.box h5{margin:0 0 8px;font:700 12px Arial;color:#3c4043;letter-spacing:.03em}
+.box table{border-collapse:collapse;width:100%;font:13px Arial}
+.box th{text-align:left;color:#5f6368;font-weight:400;font-size:11.5px;padding:4px 6px;border-bottom:1px solid #e2e3e3}
+.box td{padding:6px;border-bottom:1px solid #f1f3f4}
+.box td.fg{color:#c5221f;font-weight:700}
+.lv{display:inline-block;padding:1px 9px;border-radius:9px;background:#e8f0fe;color:#174ea6;font-weight:700;font-size:11.5px}
+.bars{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.bars div{display:grid;grid-template-columns:78px 1fr 24px;gap:8px;align-items:center;font:12.5px Arial;color:#3c4043}
+.bars i{display:block;height:11px;border-radius:3px;background:linear-gradient(90deg,#4285f4,#1a73e8);width:var(--w)}
+.sc.on .bars i{animation:fFill 1s cubic-bezier(.3,.8,.3,1) backwards;animation-delay:calc(1.2s + var(--d,0s))}
+.line5{position:absolute;left:46px;right:46px;top:560px;font:600 15px var(--mono);color:#B9CBE4}
+.line5 b{color:#7FD6A4}
+
+/* scene 6: answers */
+.qa{position:absolute;left:46px;right:46px;top:168px;display:flex;flex-direction:column;gap:16px}
+.qa div{display:grid;grid-template-columns:470px 40px 1fr;align-items:center;gap:6px}
+.qa .qq{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:15px 20px;font:600 19px var(--sans)}
+.qa .ar{text-align:center;font:700 22px var(--mono);color:#8DBBFF}
+.qa .aa{background:#fff;color:#12263F;border-radius:12px;padding:12px 20px;font:700 22px var(--sans);display:flex;align-items:baseline;gap:10px;justify-self:start}
+.qa .aa small{font:500 14px var(--sans);color:#5f6368}
+.final{position:absolute;left:46px;right:46px;top:470px;font:700 34px/1.12 var(--sans);letter-spacing:-.025em}
+.final span{color:#7FD6A4}
+
+/* film controls */
+.fbar{display:flex;align-items:stretch;gap:12px;padding:12px 16px;background:#0A1A31;border-top:1px solid #1d3d68}
+.fplay{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid #2c5489;background:#12335D;color:#fff;display:grid;place-items:center;cursor:pointer}
+.fplay:hover{background:#1A73E8;border-color:#1A73E8}
+.fsegs{flex:1;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;min-width:0}
+.fseg{position:relative;text-align:left;border:0;background:none;color:#8CA6C8;font:600 11.5px/1.3 var(--mono);padding:6px 2px 0;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fseg::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:2px;background:#1d3d68}
+.fseg::after{content:"";position:absolute;left:0;top:0;height:4px;border-radius:2px;background:#4DB0FF;width:calc(var(--p,0)*100%)}
+.fseg.on{color:#fff}
+.fseg.done::after{background:#7FD6A4}
+.fseg:focus-visible{outline:2px solid #4DB0FF;outline-offset:2px}
+.ftime{flex:none;align-self:center;font:500 12px var(--mono);color:#8CA6C8}
+.stage.paused *{animation-play-state:paused!important}
+@media (max-width:640px){.fseg{font-size:0}.ftime{display:none}}
+@media (prefers-reduced-motion:reduce){.stage *{animation:none!important}}
+
+/* preview mode: only the film, full-bleed (portfolio card thumbnail) */
+.preview body{overflow:hidden;background:#0B1F3A}
+.preview .top,.preview .hero,.preview .stats,.preview #demo .sec-head,.preview main>section:not(#demo),.preview footer,.preview .fbar{display:none}
+.preview #demo{padding:0;background:none;border:0}
+.preview #demo .wrap{max-width:none;padding:0}
+.preview .film{max-width:none;border:0;border-radius:0;box-shadow:none}
+.preview .stage{aspect-ratio:auto;width:100vw;height:100vh}
+
+/* ===================================================================
+   FORMULAS vs SCRIPTS
+   =================================================================== */
+.clips{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.clip{position:relative;aspect-ratio:8/5;border-radius:16px;overflow:hidden;background:#EEF3F9;border:1px solid var(--line);box-shadow:var(--shadow);cursor:pointer}
+.cvs2{position:absolute;left:0;top:0;width:480px;height:300px;transform-origin:0 0}
+.pn{overflow:hidden;position:absolute;top:8px;width:222px;height:250px;border-radius:12px;background:#fff;border:1px solid #cfd8e3;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-family:Arial,sans-serif;color:#202124;font-size:12px}
+.pn.l{left:10px}.pn.r{left:248px;border-color:#7fc8a0;background:#fbfffc}
+.hd{font:700 10px var(--mono);letter-spacing:.12em;color:#5f6b7a}.pn.r .hd{color:#08693A}
+.lab{font:600 10px var(--mono);color:#4f5c70;letter-spacing:.05em;margin-top:2px}
+.bx{border:1px solid #dadce0;border-radius:6px;padding:6px 8px;font-size:11.5px;line-height:1.35;background:#fff}
+.bx.dash{border-style:dashed;color:#8a94a2;font-style:italic}
+.bx.rw{display:flex;justify-content:space-between;align-items:center;padding:5px 9px}
+.pair{display:flex;gap:6px}.pair .bx{flex:1;font-size:11px}.pair b{font-size:15px;margin-left:4px}
+.stk{position:relative}.stk>*{position:absolute;left:0;top:0;right:0}.stk>.val,.stk>.tg{right:auto}
+.rw .stk>*{left:auto}
+.rw .stk>.val{right:0}
+.val{display:inline-block;padding:3px 10px;border-radius:6px;font:700 14px Arial,sans-serif}
+.val.ok{background:#e6f4ea;color:#0b6b3a}.val.bad{background:#fce8e6;color:#b3261e}.val.warn{background:#fef3d6;color:#8f4a00}.val.fix{background:#e3edfd;color:#1a5fd0}
+.tg{font:700 10px var(--mono);color:#6b7787;letter-spacing:.04em}
+.vd{margin-top:auto;font:700 10.5px var(--mono);padding:7px 8px;border-radius:8px;text-align:center}
+.vd.bad{background:#fce8e6;color:#b3261e}.vd.ok{background:#e6f4ea;color:#08693A}.vd.warn{background:#fef3d6;color:#8f4a00}
+.mini{display:grid;gap:2px}.mini i{display:block;height:10px;border-radius:2px;background:color-mix(in srgb,var(--c) 30%,#fff)}
+.slots{display:flex;gap:8px;justify-content:space-between;margin-top:4px}
+.slot{flex:1;text-align:center}.slot small{display:block;font:700 10px var(--mono);color:#40566F;margin-top:3px}
+.ghost{height:46px;border:2px dashed #cfd5dd;border-radius:6px;display:grid;place-items:center;color:#b3261e;font:700 18px Arial}
+.file{height:46px;border:1.5px solid var(--c);border-radius:6px;background:color-mix(in srgb,var(--c) 8%,#fff);padding:6px;display:grid;gap:4px;align-content:start}
+.file i{display:block;height:7px;border-radius:2px;background:var(--c);opacity:.35}
+.days{display:flex;gap:5px}.dy{flex:1;height:34px}.dy .b,.dy .gr{display:grid;place-items:center;border-radius:8px;font:700 10.5px var(--mono);height:34px;left:0;right:0}
+.dy .b{background:#eef1f4;color:#6b7787}.dy .gr{background:#e6f4ea;color:#0b6b3a;border:1px solid #7fc8a0}
+.cnum{font:700 34px/1.1 Arial,sans-serif;color:#12263F}
+.refresh{align-self:flex-start;font:700 11px var(--mono);color:#1a5fd0;background:#e3edfd;border:1px solid #b9d0f6;border-radius:999px;padding:6px 12px}
+.th{position:absolute;inset:0;z-index:2;background-color:#0F2747;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='24'%3E%3Cpath d='M59.5 0V24M0 23.5H60' stroke='white' stroke-opacity='0.07' fill='none'/%3E%3C/svg%3E");display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:20px}
+.th b{font:700 clamp(19px,2.6vw,28px)/1.15 var(--sans);letter-spacing:-.02em}
+.th small{font:600 11px var(--mono);color:#8DBBFF;letter-spacing:.06em}
+.th .pl{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);display:grid;place-items:center;transition:background .2s}
+.clip:not(.run):hover .pl{background:#1A73E8}
+.pg{position:absolute;left:0;bottom:0;height:3px;width:0;background:#1A73E8;z-index:3}
+.clip.run .th{animation:kOut .5s ease 1.2s forwards;pointer-events:none}
+.clip.run .pg{animation:kPg 9.2s linear forwards}
+.clip.run .in{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}
+.clip.run .in.out{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both var(--d,0s),kOut .3s ease forwards var(--o,9999s)}
+.clip.run .out:not(.in){animation:kOut .3s ease forwards;animation-delay:var(--d,0s)}
+@keyframes kIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes kOut{to{opacity:0;visibility:hidden}}
+@keyframes kPg{to{width:100%}}
+@keyframes kRing{0%{box-shadow:0 0 0 0 currentColor}100%{box-shadow:0 0 0 12px transparent}}
+@keyframes kScan{0%{opacity:0;transform:translateY(0)}12%{opacity:1}88%{opacity:1}100%{opacity:0;transform:translateY(62px)}}
+@keyframes kShake{0%,100%{transform:none}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+@keyframes kFlash{0%,100%{box-shadow:none}40%{box-shadow:0 0 0 3px var(--c)}}
+.clip.run .in.pulse{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both var(--d,0s),kRing 1s ease-out var(--p,0s) 2 normal forwards}
+.scan{position:absolute;left:0;right:0;top:0;height:20px;border-radius:3px;background:rgba(15,157,88,.25);opacity:0;pointer-events:none}
+.clip.run .scan{animation:kScan 1.3s ease-in-out var(--d,0s) both}
+.sk{display:inline-block}
+.clip.run .sk{animation:kShake .5s ease var(--s,0s) both}
+.clip.run .pn.r .mini i[style*="#1a73e8"]{animation:kFlash .7s ease 2.4s 1}
+.clip.run .pn.r .mini i[style*="#0f9d58"]{animation:kFlash .7s ease 2.9s 1}
+.clip.run .pn.r .mini i[style*="#e8a33d"]{animation:kFlash .7s ease 3.4s 1}
+.cap{position:absolute;left:10px;right:10px;top:266px;height:28px;border-radius:999px;background:#0F2747;overflow:hidden}
+.cap>span{position:absolute;left:0;right:0;top:0;text-align:center;letter-spacing:0;font:600 12.5px/28px var(--sans);color:#fff;white-space:nowrap}
+.cap b{display:inline-block;width:18px;height:18px;margin-right:8px;border-radius:50%;background:#1A73E8;font:700 10.5px/18px var(--mono);vertical-align:1px}
+.pb{position:absolute;right:10px;top:8px;z-index:4;width:28px;height:28px;border-radius:50%;background:rgba(15,39,71,.88);color:#fff;display:none;place-items:center;border:1px solid rgba(255,255,255,.35)}
+.clip.run .pb{display:grid}
+.pb .ic-play{display:none}.clip.paused .pb .ic-play{display:block}.clip.paused .pb .ic-pause{display:none}
+.pb:hover{background:#1A73E8}
+.clip.paused *{animation-play-state:paused!important}
+.clip.paused{box-shadow:0 0 0 3px rgba(26,115,232,.45),var(--shadow)}
+@media (max-width:760px){.clips{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.clip .in,.clip .out{animation:none!important}.pre,.cap,.scan,.pb{display:none!important}.th{animation:none!important}}
+.cmp-note{padding:14px 2px 0}
+@media (max-width:900px){.cmp{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.cmp{grid-template-columns:1fr}}
+.org{display:none}
+.og{position:relative;padding:26px 22px 20px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.og::before{content:"";position:absolute;left:22px;top:0;width:36px;height:3px;border-radius:0 0 3px 3px;background:var(--flow)}
+.og:nth-child(2)::before{background:#4285f4}.og:nth-child(3)::before{background:var(--mark)}
+.og small{font:700 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--txt3)}
+.og h3{font:650 18px/1.25 var(--sans);margin:6px 0 6px}
+.og p{margin:0;font-size:14px;color:var(--txt2)}
+.vs{border:1px solid var(--line);border-radius:20px;background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
+.vs-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.vs-steps{display:flex;gap:8px;flex-wrap:wrap;margin-right:auto}
+.vs-pill{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:700 13px var(--mono);color:var(--txt3);cursor:pointer;transition:all .2s}
+.vs-pill.on{background:var(--flow);border-color:var(--flow);color:#fff;box-shadow:var(--glow)}
+.vs-pill.past{background:var(--flow-ghost);border-color:var(--flow);color:var(--flow)}
+.vs-q{margin:0;padding:22px 24px 6px;font:700 22px/1.25 var(--sans);letter-spacing:-.015em;min-height:76px}
+.vs-q small{display:block;font:700 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--flow);margin-bottom:6px}
+.vs-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 24px 24px}
+.vs-col{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg);min-width:0}
+.vs-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;font:700 14px var(--sans)}
+.chip{font:700 11.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:5px 11px;border-radius:999px;border:1px solid;white-space:nowrap}
+.chip.ok{color:#08693A;border-color:var(--mark);background:var(--mark-ghost)}
+.chip.mid{color:#8F4A00;border-color:#E8A33D;background:rgba(232,163,61,.14)}
+.chip.no{color:var(--halt);border-color:var(--halt);background:var(--halt-ghost)}
+.vs-code{margin:0;padding:12px 14px;border-radius:10px;background:#12263F;color:#CFE0F7;font:12px/1.55 var(--mono);white-space:pre-wrap;word-break:break-all;min-height:138px;transition:opacity .3s}
+.vs-code.dead{opacity:.35;text-decoration:line-through;text-decoration-color:var(--halt)}
+.meter{margin-top:12px;font:500 12px var(--mono);color:var(--txt2)}
+.meter i{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.meter i b{display:block;height:100%;border-radius:3px;background:var(--mark);transition:width .5s,background .5s}
+.vs-msg{margin:12px 0 0;font-size:14px;color:var(--txt2);min-height:44px}
+.vs-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;min-height:138px}
+.vs-list li{display:flex;gap:10px;align-items:flex-start;font:500 13.5px/1.4 var(--sans);color:var(--txt);padding:8px 12px;border-radius:9px;background:var(--panel);border:1px solid var(--line-soft);animation:vsIn .4s ease backwards}
+.vs-list li::before{content:"✓";flex:none;font-weight:700;color:var(--mark)}
+.vs-list li.new{border-color:var(--mark);background:var(--mark-ghost)}
+@keyframes vsIn{from{opacity:0;transform:translateX(10px)}}
+.vs-note{margin:0;padding:0 24px 20px;font:12px/1.6 var(--mono);color:var(--txt3)}
+
+/* ===================================================================
+   TRUST
+   =================================================================== */
+.gate{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:stretch;gap:8px;margin-bottom:22px}
+.gn{padding:16px 16px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.gn small{font:700 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--txt3)}
+.gn b{display:block;font:650 15.5px/1.3 var(--sans);margin:4px 0 4px}
+.gn em.why{display:block;font:600 12.5px/1.4 var(--sans);font-style:normal;color:#A8201A;margin-top:4px}
+.gn span{font-size:13px;color:var(--txt2)}
+.gn.hold{border-color:var(--halt);background:var(--halt-ghost)}.gn.hold small{color:#A8201A}
+.gn.fin{border-color:var(--mark);background:var(--mark-ghost)}.gn.fin small{color:var(--mark)}
+.ga{align-self:center;font:700 20px var(--mono);color:var(--txt3)}
+@media (max-width:900px){
+  .org{grid-template-columns:1fr}
+  .vs-cols{grid-template-columns:1fr}
+  .gate{grid-template-columns:1fr}.ga{transform:rotate(90deg);justify-self:center}
+}
+</style>
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="back" href="../#projects" aria-label="Back to the portfolio">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      <span class="logo">DanielC<span>.</span><em>Portfolio</em></span>
+    </a>
+    <nav aria-label="Page sections">
+      <a href="#problem">The mess</a><a href="#demo">The story</a><a href="#panel">Scripts vs formulas</a><a href="#trust">Trust</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero">
+  <div class="bloom" aria-hidden="true"></div>
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <p class="eyebrow"><i></i>Google Sheets automation</p>
+    <h1>CRM automation, inside Google&nbsp;Sheets</h1>
+    <p class="lead">A telecom sales agency sells mobile, internet, TV, phone and alarm services for many providers,
+      and every provider reports its sales in <strong>its own sheet, with its own layout</strong>. This system reads them all and produces three things:
+      <strong>how many services each sale contains</strong>, <strong>the commission per sale and per rep</strong>, and
+      <strong>a private workbook for each rep</strong> that shows only their own sales.</p>
+    <div class="cta">
+      <a class="btn btn-p" href="#demo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+        Watch the story</a>
+      <a class="btn btn-g" href="#panel">Scripts vs formulas</a>
+    </div>
+    <ul class="chips" aria-label="Technology">
+      <li>Google Sheets</li><li>Apps Script</li><li>Sheet formulas</li><li>Custom menu</li><li>Private files per rep</li>
+    </ul>
+    <p class="built"><img src="assets/adk-crm/adk-logo.png" alt="ADK Telecom" height="26"><span>Built for a telecom sales agency, ADK Telecom</span></p>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="wrap">
+    <div class="nums" data-rv>
+      <div class="num"><b>3,000+</b><span>lines of Apps Script</span><small>Custom code that does the work formulas can't.</small></div>
+      <div class="num"><b>1,000+</b><span>of unstructured rows are handled per run</span><small>Handles thousands of rows with unstructured data in a single pass.</small></div>
+      <div class="num"><b>15+</b><span>sheets with live sales data</span><small>Works on live data written across many sheets, formatted differently by each provider.</small></div>
+      <div class="num"><b>1 click</b><span>action buttons, answers in seconds</span><small>Press an action button and the calculations, checks and reports are done within seconds, not hours.</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="problem">
+  <div class="wrap">
+    <div class="sec-head" data-rv>
+      <p class="kicker">The mess, up close</p>
+      <h2>Messy data is hard to work with.</h2>
+      <p class="sub">Every provider sends its sales in its own layout. The thing you need, how many services were sold on which plan, hides in a different place each time. Here are a few of the shapes it takes (fictional examples):</p>
+    </div>
+    <div class="mess-foot" data-rv><span><b>15+</b> sheets</span><span><b>1,000+</b> rows</span><span><b>0</b> shared formats</span><span>…and what each rep is paid depends on every service being counted right.</span></div>
+    <div class="mess">
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Provider A · Mobile</div>
+          <table><tr><th>Contract No.</th><th>New services</th><th>Other</th><th>Service details</th></tr>
+          <tr><td>…0142</td><td class="m">4</td><td>0</td><td class="w">Line 1 Calls: CA-US unl. | Line 3 Calls: CA-US-INTL | Line 3 …</td></tr>
+          <tr><td>…0143</td><td></td><td></td><td class="w">Line 1 Calls: CA | Line 2 …</td></tr></table></div>
+        <div class="fr-n">The count column only counts <em>new</em> services. The real list is free text, and the numbering skips and repeats.</div>
+      </div>
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Provider B · Home services</div>
+          <table><tr><th>Order #</th><th>TV</th><th>Internet</th><th>Client</th></tr>
+          <tr><td>BRS-77</td><td>None</td><td class="m">Yes</td><td>J. Martin</td></tr>
+          <tr><td>BRS-78</td><td class="m">Yes</td><td class="m">Yes</td><td>L. Roy</td></tr></table></div>
+        <div class="fr-n">No contract number at all. Services are yes/no flags, and a sale can only be matched by client name.</div>
+      </div>
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Provider C · Business</div>
+          <table><tr><th>Group 1 qty</th><th>Group 1 plan</th><th>Group 2 qty</th><th>Group 2 plan</th></tr>
+          <tr><td>3</td><td>Business 50</td><td class="r">0</td><td class="m">Business Plus</td></tr></table></div>
+        <div class="fr-n">Plan filled in, quantity left blank. A service that was sold, but looks like zero.</div>
+      </div>
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Provider D · Personal plans</div>
+          <table><tr><th>Total</th><th>Personal plan 1</th><th>Personal plan 2</th><th>Personal plan 3</th></tr>
+          <tr><td class="m">4</td><td>Basic</td><td>Basic Plus</td><td></td></tr></table></div>
+        <div class="fr-n">One total for the sale, several plans beside it. Which plan got how many services?</div>
+      </div>
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Provider E · Still syncing</div>
+          <table><tr><th>Contract No.</th><th>Client</th><th>Services sold</th></tr>
+          <tr><td>…0145</td><td>R. Gill</td><td class="r">#REF!</td></tr>
+          <tr><td>…0146</td><td>Jon Martn</td><td class="r">Loading…</td></tr></table></div>
+        <div class="fr-n">Formulas that haven't finished loading, and typos in names. Not safe to read as "0".</div>
+      </div>
+      <div class="fr" data-rv>
+        <div class="frag"><div class="frag-h">Same client, two providers</div>
+          <table><tr><th>Contract No.</th><th>Provider</th><th>Services sold</th></tr>
+          <tr><td class="g">…0150</td><td>A · Mobile</td><td>2</td></tr>
+          <tr><td class="g">…0150</td><td>C · Business</td><td>1</td></tr></table></div>
+        <div class="fr-n">The same contract number shows up on two provider sheets. A real overlap, or a data-entry error?</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="demo">
+  <div class="wrap">
+    <div class="sec-head" data-rv>
+      <p class="kicker">The story · under a minute</p>
+      <h2>Why structured data changes everything.</h2>
+      <p class="sub">A short film, no sound. It shows what working with scattered data feels like, and what happens when it becomes one clean, readable layout. All names and numbers are invented.</p>
+    </div>
+
+    <div class="film" id="film">
+      <div class="stage" id="stage" role="img" aria-label="An animated story: fifteen differently formatted provider sheets are turned by one click into a single clean table and a dashboard.">
+        <div class="cv" id="cv">
+
+          <!-- 1 · the question -->
+          <div class="sc" id="s1">
+            <div class="fk">1 · Monday, 9 a.m.</div>
+            <div class="q a" style="--d:.2s">How many services did we <em>sell</em> this month?</div>
+            <div class="cnt a" style="--d:1.6s"><b data-count="15">15</b> sheets · <b data-count="15">15</b> different layouts</div>
+          </div>
+
+          <!-- 2 · three formats -->
+          <div class="sc" id="s2">
+            <div class="fk">2 · Every provider speaks its own language</div>
+            <h3 class="ft a">One sale. Three ways of writing it down.</h3>
+            <div class="trio">
+              <div class="a" style="--d:.5s">
+                <div class="pc"><div class="h">Provider A · Mobile</div>
+                  <table><tr><th>Contract No.</th><th>Services sold</th></tr><tr><td>…0142</td><td class="hi">2</td></tr><tr><td>…0143</td><td>1</td></tr></table></div>
+                <div class="ans"><span>read the number</span><b class="p" style="--d:2.2s">2</b></div>
+              </div>
+              <div class="a" style="--d:.9s">
+                <div class="pc"><div class="h">Provider B · Home</div>
+                  <table><tr><th>Order</th><th>TV</th><th>Internet</th></tr><tr><td>BRS-77</td><td class="hi">Yes</td><td class="hi">Yes</td></tr><tr><td>BRS-78</td><td>No</td><td>Yes</td></tr></table></div>
+                <div class="ans"><span>count the "Yes"</span><b class="p" style="--d:2.8s">2</b></div>
+              </div>
+              <div class="a" style="--d:1.3s">
+                <div class="pc"><div class="h">Provider C · Business</div>
+                  <table><tr><th>Service details (free text)</th></tr><tr><td class="w hi">Line 1 Calls: CA-US | Line 1 Texts: CA | Line 2 Calls: CA-US-INTL | Line 2 Texts: …</td></tr></table></div>
+                <div class="ans"><span>decode the text</span><b class="p q2" style="--d:3.4s">2?</b></div>
+              </div>
+            </div>
+            <div class="closer a" style="--d:4s">Same question. <span>No shared rules.</span></div>
+          </div>
+
+          <!-- 3 · by hand -->
+          <div class="sc" id="s3">
+            <div class="fk">3 · Doing it by hand</div>
+            <h3 class="ft a">By hand, it is slow and confusing.</h3>
+            <div class="hand a" style="--d:.4s">
+              <div class="bar">fx<span>=SUM(D2:D8)</span></div>
+              <table>
+                <tr><th>Contract No.</th><th>Provider</th><th>Client</th><th>Services</th></tr>
+                <tr class="a" style="--d:.8s"><td class="cp">…0142</td><td>A</td><td>R. Gill</td><td class="cp">2</td></tr>
+                <tr class="a" style="--d:1.2s"><td class="cp">…0143</td><td>A</td><td>J. Martin</td><td class="cp">1</td></tr>
+                <tr class="a" style="--d:1.6s"><td>BRS-77</td><td>B</td><td>L. Roy</td><td class="bad">Yes Yes?</td></tr>
+                <tr class="a" style="--d:2s"><td class="cp">…0150</td><td>C</td><td>Jon Martn</td><td class="cp">3</td></tr>
+                <tr class="a" style="--d:2.4s"><td>…0150</td><td>A</td><td>Jon Martin</td><td class="bad">dup?</td></tr>
+                <tr class="a" style="--d:2.8s"><td>…0151</td><td>C</td><td>S. Ahmed</td><td class="bad">1 or 2?</td></tr>
+                <tr class="a" style="--d:3.2s"><td colspan="4" style="color:#80868b;font-style:italic">…and 14 more sheets to go</td></tr>
+              </table>
+            </div>
+            <svg class="cur cur3" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 9.5-6.5 1.6L9.8 20z" fill="#fff" stroke="#12263F" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            <div class="tot a" style="--d:1s">
+              <small>Total this month</small>
+              <div class="flk"><b>412</b><b style="color:#FFC456">409</b><b style="color:#FF8A7A">415</b></div>
+              <p>The total changes depending on who counts, and when.</p>
+            </div>
+            <div class="chores a" style="--d:2s"><div>Open 15 sheets, each with its own layout</div><div>Retype every sale into one master sheet</div><div>Re-count after every single correction</div><div>Start over when a source sheet changes</div></div>
+            <div class="clock a" style="--d:2.6s">
+              <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20" fill="none" stroke="#8DBBFF" stroke-width="2.5"/><g class="hnd"><path d="M23 23V9" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g><circle cx="23" cy="23" r="2.6" fill="#fff"/></svg>
+              <span>Slow, confusing, and one wrong cell quietly ruins everyone's commission.</span>
+            </div>
+          </div>
+
+          <!-- 4 · one click -->
+          <div class="sc" id="s4">
+            <div class="fk">4 · One click</div>
+            <h3 class="ft a">One click. From messy to organized.</h3>
+            <div class="win a" style="--d:.3s">
+              <div class="tb"><svg width="16" height="22" viewBox="0 0 22 30" aria-hidden="true"><path d="M2 0h12l8 8v20a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z" fill="#0f9d58"/><path d="M14 0l8 8h-6a2 2 0 0 1-2-2z" fill="#87ceac"/><rect x="5" y="13" width="12" height="10" rx="1" fill="#fff"/></svg>Sales workbook</div>
+              <div class="mb"><span>File</span><span>Edit</span><span>Data</span><span>Tools</span><span class="crm">CRM</span><span>Help</span>
+                <div class="dd"><i style="width:70%"></i><i style="width:52%"></i><div>Organize my data</div><i style="width:60%"></i><i style="width:44%"></i></div>
+              </div>
+              <div class="gb"><div class="mx" aria-hidden="true">
+                <div><span style="width:58px">…0142</span><span style="width:196px">Line 1 Calls: CA-US | Line 3 Ca…</span><span class="y" style="width:30px">4</span></div>
+                <div style="padding-left:24px"><span style="width:56px">BRS-77</span><span style="width:40px">None</span><span class="y" style="width:34px">Yes</span><span>L. Roy</span></div>
+                <div><span style="width:58px">…0145</span><span style="width:70px">Jon Martn</span><span class="r">#REF!</span></div>
+                <div style="padding-left:40px"><span style="width:66px">Group 1: 3</span><span style="width:84px">Business 50</span><span class="r" style="width:20px">0</span><span>Business Plus</span></div>
+                <div><span class="r">Loading…</span><span style="width:110px">Basic | Basic Plus</span><span class="y">4</span></div>
+                <div style="padding-left:12px"><span style="width:58px">…0150</span><span style="width:82px">A · Mobile</span><span>2</span></div>
+                <div><span style="width:58px">…0150</span><span style="width:82px">C · Business</span><span class="y">1?</span></div>
+                <div style="padding-left:30px"><span style="width:58px">…0151</span><span style="width:70px">S. Ahmed</span><span>yes yes?</span></div>
+              </div><div class="ldg">Reading 15 sheets…<div class="tr"><i></i></div></div></div>
+            </div>
+            <svg class="cur cur4" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 9.5-6.5 1.6L9.8 20z" fill="#fff" stroke="#12263F" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            <div class="ct a" style="--d:.6s">
+              <div class="h">All sales · one table</div>
+              <table>
+                <thead><tr><th>Sales Rep</th><th>Client</th><th>Provider</th><th class="n">Services sold</th><th>Commission level</th></tr></thead>
+                <tbody>
+                  <tr style="--i:0;--sx:-360px;--sy:40px;--sr:-9deg"><td><b>Alex</b></td><td>R. Gill</td><td>Provider A</td><td class="n">2</td><td><span class="lv">Level 3</span></td></tr>
+                  <tr style="--i:1;--sx:-380px;--sy:-30px;--sr:7deg"><td><b>Alex</b></td><td>L. Roy</td><td>Provider B</td><td class="n">2</td><td><span class="lv">Level 3</span></td></tr>
+                  <tr style="--i:2;--sx:-340px;--sy:80px;--sr:-5deg"><td><b>Alex</b></td><td>J. Martin</td><td>Provider C</td><td class="n">3</td><td><span class="lv">Level 3</span></td></tr>
+                  <tr style="--i:3;--sx:-390px;--sy:-60px;--sr:9deg"><td><b>Sam</b></td><td>S. Ahmed</td><td>Provider A</td><td class="n">1</td><td><span class="lv">Level 2</span></td></tr>
+                  <tr style="--i:4;--sx:-350px;--sy:20px;--sr:-7deg"><td><b>Sam</b></td><td>M. Tran</td><td>Provider D</td><td class="n fg">Human decision needed</td><td><span class="lv">Level 2</span></td></tr>
+                  <tr style="--i:5;--sx:-370px;--sy:-20px;--sr:6deg"><td><b>Riley</b></td><td>C. Dubois</td><td>Provider B</td><td class="n">1</td><td><span class="lv">Level 1</span></td></tr>
+                  <tr class="tf" style="--i:6;--sx:-360px;--sy:50px;--sr:5deg"><td>Total</td><td></td><td></td><td class="n">9</td><td>1 item waiting</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="cap4 a" style="--d:5.6s">15 layouts in. <span>One layout out.</span></div>
+          </div>
+
+          <!-- 5 · clean -->
+          <div class="sc" id="s5">
+            <div class="fk">5 · Now anyone can read it</div>
+            <h3 class="ft a">The data finally answers back.</h3>
+            <div class="kpi">
+              <div class="p" style="--d:.5s"><b data-count="187">187</b><span>services sold</span></div>
+              <div class="p g" style="--d:.7s"><b data-count="6">6</b><span>active reps</span></div>
+              <div class="p" style="--d:.9s"><b data-count="5">5</b><span>providers</span></div>
+              <div class="p r" style="--d:1.1s"><b data-count="3">3</b><span>waiting for a human decision</span></div>
+            </div>
+            <div class="dash a" style="--d:1.3s">
+              <div class="box"><h5>BY SALES REP</h5>
+                <table><tr><th>Rep</th><th>Services sold</th><th>Commission level</th><th>Decision needed</th></tr>
+                  <tr><td>Alex</td><td>42</td><td><span class="lv">Level 3</span></td><td>1</td></tr>
+                  <tr><td>Sam</td><td>31</td><td><span class="lv">Level 2</span></td><td>0</td></tr>
+                  <tr><td>Jordan</td><td>27</td><td><span class="lv">Level 2</span></td><td class="fg">2</td></tr>
+                  <tr><td>Riley</td><td>18</td><td><span class="lv">Level 1</span></td><td>0</td></tr></table></div>
+              <div class="box"><h5>SERVICES BY PROVIDER</h5>
+                <div class="bars">
+                  <div><span>Provider A</span><i style="--w:100%;--d:0s"></i><b>38</b></div>
+                  <div><span>Provider C</span><i style="--w:82%;--d:.1s"></i><b>31</b></div>
+                  <div><span>Provider B</span><i style="--w:58%;--d:.2s"></i><b>22</b></div>
+                  <div><span>Provider D</span><i style="--w:40%;--d:.3s"></i><b>15</b></div>
+                  <div><span>Provider E</span><i style="--w:32%;--d:.4s"></i><b>12</b></div>
+                </div></div>
+            </div>
+            <div class="line5 a" style="--d:2.6s"><b>Same data.</b> One layout everyone can read.</div>
+          </div>
+
+          <!-- 6 · answers -->
+          <div class="sc" id="s6">
+            <div class="fk">6 · Questions get answers</div>
+            <h3 class="ft a">Ask. Get an answer in seconds.</h3>
+            <div class="qa">
+              <div class="a" style="--d:.5s"><span class="qq">Who sold the most this month?</span><span class="ar">→</span><span class="aa p" style="--d:1.1s">Alex <small>42 services</small></span></div>
+              <div class="a" style="--d:1.5s"><span class="qq">Which provider brings the most sales?</span><span class="ar">→</span><span class="aa p" style="--d:2.1s">Provider A <small>38 services</small></span></div>
+              <div class="a" style="--d:2.5s"><span class="qq">What needs a human decision?</span><span class="ar">→</span><span class="aa p" style="--d:3.1s">3 items <small>listed, with the sale</small></span></div>
+            </div>
+            <div class="final a" style="--d:3.9s">Structured data is what lets a team <span>ask questions.</span></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="panel">
+  <div class="wrap">
+    <div class="sec-head" data-rv>
+      <p class="kicker">Scripts vs formulas</p>
+      <h2>Formulas show the data. Scripts do the work.</h2>
+      <p class="sub">A spreadsheet's own formulas are great for displaying results. But organizing messy data takes decisions, memory and actions that a formula simply can't make. So the sheet keeps its formulas, and a coded script does the heavy lifting behind a menu.</p>
+    </div>
+    <div class="clips" id="clips">
+      <div class="clip" tabindex="0" role="button" aria-label="Play: Reading a messy cell. Tidy text works for both, but free text breaks a formula while a script reads it." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">CELL TEXT</div>
+<div class="bx stk" style="height:96px"><span class="pre out" style="--d:3.2s">Line 1 | Line 2</span><span class="in" style="--d:3.2s">Line 1 Calls: CA-US | Line 1 Texts: CA | Line 2 Calls: CA-INTL | Line 3 …</span></div>
+<div class="lab">SERVICES FOUND</div>
+<div class="stk" style="height:30px"><span class="val ok pre out" style="--d:3.2s">2</span><span class="val bad in pulse" style="--d:3.6s;--p:4.1s">#VALUE!</span></div>
+<div class="vd bad in" style="--d:5.2s">✕ Breaks on real-world text</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">CELL TEXT</div>
+<div class="bx stk" style="height:96px"><span class="pre out" style="--d:3.2s">Line 1 | Line 2</span><span class="in" style="--d:3.2s">Line 1 Calls: CA-US | Line 1 Texts: CA | Line 2 Calls: CA-INTL | Line 3 …</span><i class="scan" style="--d:3.3s"></i></div>
+<div class="lab">SERVICES FOUND</div>
+<div class="stk" style="height:30px"><span class="val ok pre out" style="--d:3.2s">2</span><span class="val ok in pulse" style="--d:3.6s;--p:4.1s">3</span></div>
+<div class="vd ok in" style="--d:5.2s">✓ Reads it correctly</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:3.1s"><b>1</b>Tidy text: both can read it.</span><span class="in out" style="--d:3.1s;--o:5.0s"><b>2</b>Real-world text arrives…</span><span class="in" style="--d:5.0s"><b>3</b>The formula breaks. The script reads it.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>Reading a messy cell</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+      <div class="clip" tabindex="0" role="button" aria-label="Play: Double-checking an answer. A formula can show a warning but keeps no record, a script logs every disagreement." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">TWO COUNTS, SAME SALE</div><div class="pair"><div class="bx in" style="--d:1.8s">Count A <b>4</b></div><div class="bx in" style="--d:2.2s">Count B <b>3</b></div></div><div class="lab">THE CELL SAYS</div><div><span class="val warn in pulse" style="--d:3.0s;--p:3.6s">CHECK</span></div><div class="lab">RECORD OF THE PROBLEM</div><div class="bx dash in" style="--d:3.6s">Nothing saved</div><div class="vd warn in" style="--d:5.2s">~ A warning, no record</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">TWO COUNTS, SAME SALE</div><div class="pair"><div class="bx in" style="--d:1.8s">Count A <b>4</b></div><div class="bx in" style="--d:2.2s">Count B <b>3</b></div></div><div class="lab">THE SCRIPT SAYS</div><div><span class="val bad in pulse" style="--d:3.0s;--p:3.6s">4 ≠ 3</span></div><div class="lab">LOG</div><div class="bx in" style="--d:3.6s;font-size:10.5px">…0142 · 4 vs 3 · <b style="color:#b3261e">⚑ flagged</b></div><div class="bx in" style="--d:4.2s;font-size:10.5px">✉ User notified</div><div class="vd ok in" style="--d:5.4s">✓ Logged and flagged</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:2.9s"><b>1</b>Two methods count the same sale.</span><span class="in out" style="--d:2.9s;--o:4.9s"><b>2</b>They disagree: 4 vs 3.</span><span class="in" style="--d:4.9s"><b>3</b>Formula: a warning. Script: a record + a heads-up.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>Double-checking an answer</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+      <div class="clip" tabindex="0" role="button" aria-label="Play: Skipping unfinished data. A formula turns loading data into a zero, a script skips it and retries." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">THREE SALES, ONE STILL LOADING</div>
+<div class="bx rw in" style="--d:1.8s"><span>…0142</span><b>2</b></div>
+<div class="bx rw in" style="--d:2.3s"><span>…0143</span><span class="stk" style="height:20px;width:70px;text-align:right"><span class="pre out" style="--d:3s;color:#6b7787;font-style:italic">Loading…</span><span class="val bad in pulse" style="--d:3.2s;--p:3.8s">0</span></span></div>
+<div class="bx rw in" style="--d:2.8s"><span>…0144</span><b>3</b></div><div class="lab">TOTAL</div><div><span class="val bad in pulse" style="--d:3.8s;--p:4.4s">5</span> <span class="in" style="--d:3.8s;font-size:10px;color:#b3261e">should be 7</span></div><div class="vd bad in" style="--d:5.2s">✕ A zero looks like a real answer</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">THREE SALES, ONE STILL LOADING</div>
+<div class="bx rw in" style="--d:1.8s"><span>…0142</span><b>2</b></div>
+<div class="bx rw in" style="--d:2.3s"><span>…0143</span><span class="stk" style="height:20px;width:70px;text-align:right"><span class="pre out" style="--d:3s;color:#6b7787;font-style:italic">Loading…</span><span class="val warn in out" style="--d:3.2s;--o:5.5s;font-size:11px">skipped</span><span class="val ok in" style="--d:5.6s">2</span></span></div>
+<div class="bx rw in" style="--d:2.8s"><span>…0144</span><b>3</b></div><div class="lab">TOTAL</div><div class="stk" style="height:30px"><span class="val warn in out" style="--d:3.8s;font-size:11px;--o:5.6s">held</span><span class="val ok in" style="--d:5.8s">7</span></div><div class="vd ok in" style="--d:6.2s">✓ Waits, then fills it in</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:3.0s"><b>1</b>Three sales come in. One is still loading.</span><span class="in out" style="--d:3.0s;--o:5.4s"><b>2</b>Formula: loading becomes 0. Script: skips it.</span><span class="in" style="--d:5.4s"><b>3</b>Next run: the script fills it in. Totals stay right.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>Skipping unfinished data</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+      <div class="clip" tabindex="0" role="button" aria-label="Play: A private file for each rep. A formula cannot create files, a script builds one per rep with only their rows." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">ALL SALES, ALL REPS</div><div class="mini in" style="--d:1.6s"><i style="--c:#1a73e8"></i><i style="--c:#0f9d58"></i><i style="--c:#e8a33d"></i><i style="--c:#1a73e8"></i><i style="--c:#0f9d58"></i><i style="--c:#e8a33d"></i></div><div class="slots"><div class="slot"><div class="ghost in" style="--d:2.4s"><span class="sk" style="--s:3.4s">?</span></div><small>Alex</small></div><div class="slot"><div class="ghost in" style="--d:2.8s"><span class="sk" style="--s:3.8s">?</span></div><small>Sam</small></div><div class="slot"><div class="ghost in" style="--d:3.2s"><span class="sk" style="--s:4.2s">?</span></div><small>Riley</small></div></div><div class="vd bad in" style="--d:5.4s">✕ Stuck inside one cell</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">ALL SALES, ALL REPS</div><div class="mini in" style="--d:1.6s"><i style="--c:#1a73e8"></i><i style="--c:#0f9d58"></i><i style="--c:#e8a33d"></i><i style="--c:#1a73e8"></i><i style="--c:#0f9d58"></i><i style="--c:#e8a33d"></i></div><div class="slots"><div class="slot"><div class="file in" style="--d:2.4s;--c:#1a73e8"><i></i><i></i></div><small>Alex</small></div><div class="slot"><div class="file in" style="--d:2.9s;--c:#0f9d58"><i></i><i></i></div><small>Sam</small></div><div class="slot"><div class="file in" style="--d:3.4s;--c:#e8a33d"><i></i><i></i></div><small>Riley</small></div></div><div class="vd ok in" style="--d:5.4s">✓ Everyone sees only their own</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:2.3s"><b>1</b>One sheet holds every rep's sales.</span><span class="in out" style="--d:2.3s;--o:5.0s"><b>2</b>Each rep needs a file with only their rows.</span><span class="in" style="--d:5.0s"><b>3</b>Formulas can't make files. The script builds one each.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>A private file for each rep</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+      <div class="clip" tabindex="0" role="button" aria-label="Play: Running every night. A formula has no clock, a script runs on a schedule by itself." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">SALES TOTAL</div><div class="stk" style="height:44px"><span class="cnum">120</span></div><div class="days"><div class="dy stk"><span class="b">Mon</span></div><div class="dy stk"><span class="b">Tue</span></div><div class="dy stk"><span class="b">Wed</span></div><div class="dy stk"><span class="b">Thu</span></div><div class="dy stk"><span class="b">Fri</span></div></div><div class="bx in" style="--d:4.6s;color:#b3261e;font-size:10.5px">Last updated: Monday<br>Waiting for someone…</div><div class="vd bad in" style="--d:5.4s">✕ No clock, no schedule</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">SALES TOTAL</div><div class="stk" style="height:44px"><span class="cnum pre out" style="--d:2s">120</span><span class="cnum in out" style="--d:2.0s;--o:2.8s">131</span><span class="cnum in out" style="--d:2.8s;--o:3.5999999999999996s">147</span><span class="cnum in out" style="--d:3.6s;--o:4.4s">158</span><span class="cnum in out" style="--d:4.4s;--o:5.2s">170</span><span class="cnum in" style="--d:5.2s;--o:6.0s">185</span></div><div class="days"><div class="dy stk"><span class="b">Mon</span><span class="gr in" style="--d:2.0s">✓</span></div><div class="dy stk"><span class="b">Tue</span><span class="gr in" style="--d:2.8s">✓</span></div><div class="dy stk"><span class="b">Wed</span><span class="gr in" style="--d:3.6s">✓</span></div><div class="dy stk"><span class="b">Thu</span><span class="gr in" style="--d:4.4s">✓</span></div><div class="dy stk"><span class="b">Fri</span><span class="gr in" style="--d:5.2s">✓</span></div></div><div class="bx in" style="--d:1.8s;font-size:10.5px">☾ 2:00 a.m. · runs by itself</div><div class="vd ok in" style="--d:5.8s">✓ Fresh numbers every morning</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:2.9s"><b>1</b>Every night at 2 a.m. the script runs by itself.</span><span class="in out" style="--d:2.9s;--o:5.4s"><b>2</b>Mon–Fri: fresh numbers, nobody pressing anything.</span><span class="in" style="--d:5.4s"><b>3</b>A formula has no clock. A script keeps a schedule.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>Running every night</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+      <div class="clip" tabindex="0" role="button" aria-label="Play: Remembering hand-made fixes. A formula overwrites a typed correction, a script keeps it." data-rv><div class="cvs2" aria-hidden="true">
+        <div class="pn l"><div class="hd">FORMULAS ALONE</div><div class="lab">SERVICES SOLD</div><div class="stk" style="height:36px"><span class="val ok pre out" style="--d:1.9s;background:#eef1f4;color:#40566F">2</span><span class="val fix in out" style="--d:1.9s">3</span><span class="val bad in" style="--d:4.0s">2</span></div>
+<div class="stk" style="height:16px"><span class="tg pre out" style="--d:1.9s">calculated</span><span class="tg in out" style="--d:1.9s;--o:4s;color:#1a5fd0">fixed by hand</span><span class="tg in" style="--d:4s;color:#b3261e">fix lost</span></div>
+<div class="refresh in pulse" style="--d:3.0s;--p:3.5s">↻ Refresh data</div><div class="vd bad in" style="--d:5.4s">✕ Overwrites your fix</div></div>
+        <div class="pn r"><div class="hd">WITH A SCRIPT</div><div class="lab">SERVICES SOLD</div><div class="stk" style="height:36px"><span class="val ok pre out" style="--d:1.9s;background:#eef1f4;color:#40566F">2</span><span class="val fix in" style="--d:1.9s">3</span></div>
+<div class="stk" style="height:16px"><span class="tg pre out" style="--d:1.9s">calculated</span><span class="tg in out" style="--d:1.9s;--o:4s;color:#1a5fd0">fixed by hand</span><span class="tg in" style="--d:4s;color:#08693A">fix kept ✓</span></div>
+<div class="refresh in pulse" style="--d:3.0s;--p:3.5s">↻ Refresh data</div><div class="vd ok in" style="--d:5.4s">✓ Keeps manual corrections</div></div>
+      <div class="cap" aria-hidden="true"><span class="in out" style="--d:1.5s;--o:3.0s"><b>1</b>A formula calculates 2. Someone knows it's 3.</span><span class="in out" style="--d:3.0s;--o:4.8s"><b>2</b>The data refreshes, as it does every day.</span><span class="in" style="--d:4.8s"><b>3</b>Formula: fix erased. Script: fix kept.</span></div>
+      </div><div class="th"><span class="pl"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><b>Remembering hand-made fixes</b><small>Formulas alone vs. a script</small></div><i class="pg"></i><span class="pb" aria-hidden="true"><svg class="ic-pause" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg><svg class="ic-play" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec sec-alt" id="trust">
+  <div class="wrap">
+    <div class="sec-head" data-rv>
+      <p class="kicker">Trust</p>
+      <h2>When in doubt, it stops and asks.</h2>
+      <p class="sub">The result decides what people are paid, so a confident wrong number is the worst outcome. When something looks off, the system stops and asks for a human decision before it calculates anything from that data.</p>
+    </div>
+    <div class="gate" data-rv>
+      <div class="gn"><small>Step 1</small><b>Data comes in</b><span>From every provider sheet.</span></div>
+      <div class="ga">→</div>
+      <div class="gn"><small>Step 2</small><b>Automatic checks</b><span>Counts, plans and names are compared.</span></div>
+      <div class="ga">→</div>
+      <div class="gn hold"><small>If something is off</small><em class="why">It gets flagged and the user gets notified.</em><b>Human decision needed</b><span>The item is held back and listed, with the sale it concerns.</span></div>
+      <div class="ga">→</div>
+      <div class="gn fin"><small>Step 4</small><b>Commission is calculated</b><span>Only from data that passed or was corrected.</span></div>
+    </div>
+    <div class="rules" data-rv>
+      <div class="rule head"><span>When this happens</span><span>The system does this</span><span>Result</span></div>
+      <div class="rule"><span class="s">A source cell is still loading, or shows an error</span><span class="d">Skips that row, notifies the user, and picks it up on the next run. A zero would look like a real answer.</span><span class="out bl">NOTIFIES USER</span></div>
+      <div class="rule"><span class="s">Two independent counts of the same sale disagree</span><span class="d">Keeps the row and writes the disagreement to the run log, with the sale it concerns.</span><span class="out fl">HUMAN DECISION NEEDED</span></div>
+      <div class="rule"><span class="s">A plan's wording matches nothing the system knows</span><span class="d">Leaves the plan empty instead of picking the closest one, and asks for a decision.</span><span class="out fl">HUMAN DECISION NEEDED</span></div>
+      <div class="rule"><span class="s">A service has no price in the rate table</span><span class="d">Waits for a person to type the amount. The final totals only close once it's filled in.</span><span class="out fl">HUMAN DECISION NEEDED</span></div>
+      <div class="rule"><span class="s">A rep's name isn't on the roster</span><span class="d">Assigns the sale to nobody until someone corrects the name.</span><span class="out fl">HUMAN DECISION NEEDED</span></div>
+      <div class="rule"><span class="s">The same contract number appears on two providers</span><span class="d">Keeps both, adds them up, and shows the overlap for review rather than hiding it.</span><span class="out fl">HUMAN DECISION NEEDED</span></div>
+      <div class="rule"><span class="s">Counts, plan and price all line up</span><span class="d">Prices the service and records the sale.</span><span class="out ok">CONFIRMED</span></div>
+    </div>
+    <div class="also">
+      <div class="al" data-rv><h3>Safe to run again and again</h3><p>Each run clears and rebuilds its outputs from the source data, so running twice never double-counts. Hand-typed fixes survive the rebuild.</p></div>
+      <div class="al" data-rv><h3>Preview before it writes</h3><p>A preview mode runs the full logic and reports what it <em>would</em> do, without changing a single cell.</p></div>
+      <div class="al" data-rv><h3>Private by construction</h3><p>Each rep's file is built from copies with formulas turned into plain values and everyone else's rows deleted. The data simply isn't there.</p></div>
+    </div>
+    <p class="note" data-rv>Built as a freelance engagement for ADK Telecom. All data, names and figures shown on this page are fictional.
+      Delivered with user and developer manuals in English and French.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <a class="btn btn-g" href="../#projects">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    All projects</a>
+  <p>Daniel Cruz · AI Developer · Montreal</p>
+</footer>
+
+<script>
+(function(){
+"use strict";
+var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+var isPreview = document.documentElement.classList.contains("preview");
+
+/* ── page effects ─────────────────────────────────────────────────── */
+var top_ = document.getElementById("top");
+function onScroll(){ top_.classList.toggle("scrolled", window.scrollY > 12); }
+addEventListener("scroll", onScroll, {passive:true}); onScroll();
+var rv = document.querySelectorAll("[data-rv]");
+if("IntersectionObserver" in window){
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }); }, {threshold:.1});
+  rv.forEach(function(el,i){ el.style.setProperty("--d", (i%4)*0.07+"s"); io.observe(el); });
+} else rv.forEach(function(el){ el.classList.add("in"); });
+function esc(s){ return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];}); }
+
+/* ═══════════════════════ THE FILM ═══════════════════════════════════ */
+var stage = document.getElementById("stage"), cv = document.getElementById("cv");
+var scenes = [].slice.call(cv.querySelectorAll(".sc"));
+var DUR = [4.4, 5.8, 7.5, 8.5, 6.5, 6];            // seconds per scene
+var TOTAL = DUR.reduce(function(a,b){return a+b;},0);
+var NAMES = ["The question","Three formats","By hand","One click","Clean data","Answers"];
+
+function fit(){
+  var w = stage.clientWidth, h = stage.clientHeight, s = Math.min(w/1080, h/608);
+  cv.style.transform = "translate("+((w-1080*s)/2)+"px,"+((h-608*s)/2)+"px) scale("+s+")";
+}
+fit(); addEventListener("resize", fit);
+if("ResizeObserver" in window) new ResizeObserver(fit).observe(stage);
+
+/* scene 1: scattered mini sheets */
+(function(){
+  var P = [[40,92],[196,50],[388,36],[592,46],[784,70],[930,108],[26,262],[948,250],[56,420],[238,466],[432,498],[644,484],[826,438],[960,394]];
+  var C = ["#0f9d58","#1a73e8","#e8a33d","#0f9d58","#a142f4","#1a73e8","#0f9d58","#e8a33d","#1a73e8","#0f9d58","#a142f4","#e8a33d","#1a73e8","#0f9d58"];
+  var L = ["Provider A","Provider B","Provider C","Provider D","Provider E","Provider F","Provider G","Provider H","Provider I","Provider J","Provider K","Provider L","Provider M","Provider N"];
+  var W = [[70,40,85],[90,55,30],[45,80,60],[75,35,70],[60,90,40],[85,50,65],[40,70,90],[80,60,35],[55,85,50],[70,45,80],[90,65,40],[50,75,60],[65,40,85],[80,55,45]];
+  var html = "";
+  P.forEach(function(p,i){
+    var r = ((i*37)%11-5)*1.1;
+    html += '<div class="ms" style="left:'+p[0]+'px;top:'+p[1]+'px;--r:'+r+'deg;--c:'+C[i]+';--d:'+(0.15+i*0.11).toFixed(2)+'s"><div class="h">'+L[i]+'</div>'+
+      W[i].map(function(w,j){ return '<i class="'+(j===1&&i%3===0?"x":"")+'" style="--w:'+w+'%"></i>'; }).join("")+'</div>';
+  });
+  document.getElementById("s1").insertAdjacentHTML("afterbegin", html);
+})();
+
+var segs = [], cur = 0, playing = false, userPaused = false, inView = isPreview, el0 = 0, last = 0;
+var segBox = document.getElementById("fsegs"), playBtn = document.getElementById("fplay"), timeEl = document.getElementById("ftime");
+var ICON_PAUSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>';
+var ICON_PLAY  = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+if(segBox){
+  segBox.innerHTML = NAMES.map(function(n,i){ return '<button class="fseg" type="button" data-i="'+i+'" aria-label="Scene '+(i+1)+': '+n+'">'+(i+1)+' '+n+'</button>'; }).join("");
+  segs = [].slice.call(segBox.children);
+  segBox.addEventListener("click", function(e){ var b = e.target.closest(".fseg"); if(b){ go(+b.dataset.i); if(!reduced && !playing){ userPaused = false; setPlaying(true); } } });
+}
+function counts(sc){
+  sc.querySelectorAll("[data-count]").forEach(function(n){
+    var to = +n.dataset.count; if(reduced){ n.textContent = to; return; }
+    var t0 = performance.now(), d = 1100;
+    (function step(now){ var p = Math.min(1,(now-t0)/d); n.textContent = Math.round(to*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(step); })(t0);
+  });
+}
+function go(i){
+  cur = (i + scenes.length) % scenes.length;
+  scenes.forEach(function(s){ s.classList.remove("on"); });
+  void cv.offsetWidth;
+  scenes[cur].classList.add("on");
+  counts(scenes[cur]);
+  el0 = 0; last = performance.now();
+  paint();
+}
+function fmt(s){ s = Math.floor(s); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+function paint(){
+  var before = 0; for(var k=0;k<cur;k++) before += DUR[k];
+  segs.forEach(function(b,i){
+    var p = i<cur ? 1 : i===cur ? Math.min(1,el0/DUR[i]) : 0;
+    b.style.setProperty("--p", p);
+    b.classList.toggle("on", i===cur); b.classList.toggle("done", i<cur);
+  });
+  if(timeEl) timeEl.textContent = fmt(before+el0)+" / "+fmt(TOTAL);
+}
+function setPlaying(p){
+  playing = p; stage.classList.toggle("paused", !p);
+  if(playBtn){ playBtn.innerHTML = p ? ICON_PAUSE : ICON_PLAY; playBtn.setAttribute("aria-label", p ? "Pause the film" : "Play the film"); }
+  last = performance.now();
+}
+if(playBtn) playBtn.addEventListener("click", function(){ userPaused = playing; setPlaying(!playing); });
+function frame(now){
+  if(playing){
+    el0 += (now-last)/1000;
+    if(el0 >= DUR[cur]) go(cur+1); else paint();
+  }
+  last = now;
+  requestAnimationFrame(frame);
+}
+go(0); setPlaying(false);
+requestAnimationFrame(frame);
+if(isPreview){ if(!reduced) setPlaying(true); }
+else if("IntersectionObserver" in window){
+  new IntersectionObserver(function(es){
+    inView = es[0].isIntersecting;
+    if(inView && !userPaused && !reduced) setPlaying(true);
+    else if(!inView && playing) setPlaying(false);
+  }, {threshold:.45}).observe(document.getElementById("film"));
+}
+addEventListener("keydown", function(e){
+  var f = document.getElementById("film"); if(!f.contains(document.activeElement)) return;
+  if(e.key==="ArrowRight"){ go(cur+1); } else if(e.key==="ArrowLeft"){ go(cur-1); }
+});
+
+
+/* ═══════════════════ SCRIPT vs FORMULA CLIPS ═════════════════════════ */
+(function(){
+  var box = document.getElementById("clips"); if(!box) return;
+  var clips = [].slice.call(box.querySelectorAll(".clip")), ci = -1, tm = null, active = false;
+  var LEN = 9400, left = LEN, t0 = 0, paused = false, chain = true;   // chain: the one-time autoplay pass through all six
+  clips.forEach(function(c){
+    var cv2 = c.querySelector(".cvs2");
+    function sc(){ cv2.style.transform = "scale("+(c.clientWidth/480)+")"; }
+    sc(); if("ResizeObserver" in window) new ResizeObserver(sc).observe(c);
+  });
+  if(reduced) return;
+  function arm(ms){ clearTimeout(tm); t0 = performance.now(); left = ms; tm = setTimeout(function(){
+    if(paused) return;
+    if(chain && ci < clips.length-1) play(ci+1);
+    else { chain = false; stop(); }
+  }, ms); }
+  function stop(){ clearTimeout(tm); paused = false; clips.forEach(function(c){ c.classList.remove("run","paused"); }); }
+  function play(i){ stop(); void box.offsetWidth; ci = i; clips[i].classList.add("run"); arm(LEN); }
+  function toggle(i){
+    if(i !== ci || !clips[i].classList.contains("run")){ chain = false; active = true; play(i); return; }
+    if(!paused){ paused = true; clearTimeout(tm); left -= performance.now()-t0; clips[i].classList.add("paused"); }
+    else { paused = false; clips[i].classList.remove("paused"); arm(Math.max(200,left)); }
+  }
+  clips.forEach(function(c,i){
+    c.addEventListener("click", function(){ toggle(i); });
+    c.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggle(i); } });
+  });
+  if("IntersectionObserver" in window){
+    new IntersectionObserver(function(es){
+      if(es[0].isIntersecting){ if(!active){ active = true; if(chain) play(ci<0?0:ci); } }
+      else { active = false; stop(); }
+    }, {threshold:.25}).observe(box);
+  }
+})();
+})();
+</script>
+</body>
+</html>

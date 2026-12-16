@@ -766,16 +766,22 @@ footer{border-top:1px solid var(--border);padding:34px 0}
   <div class="proj-backdrop" aria-hidden="true"></div>
   <div class="container">
     <div class="section-head" data-reveal>
-      <div class="section-kicker">Projects <span class="proj-count">02</span></div>
+      <div class="section-kicker">Projects <span class="proj-count">03</span></div>
       <h2 class="section-title">The projects I've built.</h2>
-      <p class="section-sub">Each project opens an interactive walkthrough of how it works. On a computer, hover a card to watch it run.</p>
+      <p class="section-sub">From multi-agent pipelines to full-stack web apps and end-to-end automation systems built from scratch to solve real-world bottlenecks. Dive into the live demos and architecture breakdowns below.</p>
+    </div>
+    <div class="proj-filters" data-reveal role="group" aria-label="Filter projects">
+      <button class="proj-filter active" data-filter="all">All <span>3</span></button>
+      <button class="proj-filter" data-filter="desktop-app">Desktop app <span>1</span></button>
+      <button class="proj-filter" data-filter="ai-agents">AI agents <span>1</span></button>
+      <button class="proj-filter" data-filter="automation">Automation <span>1</span></button>
     </div>
     <div class="proj-grid" id="projGrid">
-      <article class="proj-card" data-cat="desktop-app" style="--pa:#2F6B9A;--pa-rgb:47,107,154" data-reveal>
+      <article class="proj-card is-featured" data-cat="desktop-app" style="--pa:#2F6B9A;--pa-rgb:47,107,154" data-reveal>
        <div class="proj-tilt">
         <div class="proj-media" data-preview="Projects/Desktop%20Manager.html#preview">
           <div class="proj-cover" aria-hidden="true"><span class="proj-blob"></span><span class="proj-blob b2"></span><img class="proj-icon" src="Projects/assets/desktop-manager/app-icon-256.png" alt="" loading="lazy"></div>
-          <span class="proj-status"><i></i>In development</span>
+          
           <span class="proj-live" aria-hidden="true"><i></i>Live preview</span>
         </div>
         <div class="proj-body">
@@ -793,7 +799,7 @@ footer{border-top:1px solid var(--border);padding:34px 0}
        <div class="proj-tilt">
         <div class="proj-media" data-preview="Projects/Tailored%20Cleaner.html#preview">
           <div class="proj-cover" aria-hidden="true"><span class="proj-blob"></span><span class="proj-blob b2"></span><img class="proj-icon" src="Projects/assets/Tailored%20Cleaner/Tailored%20Cleaner.jpg" alt="" loading="lazy"></div>
-          <span class="proj-status"><i></i>Working prototype</span>
+          
           <span class="proj-live" aria-hidden="true"><i></i>Live preview</span>
         </div>
         <div class="proj-body">
@@ -803,6 +809,24 @@ footer{border-top:1px solid var(--border);padding:34px 0}
           <p class="proj-desc">A BeeAI multi-agent pipeline that reads the job and the CV, scores the match and stops before spending tokens on a weak fit, edits both documents, checks them in a validation loop, and exports PDFs. Every agent runs on an OpenRouter model chain with fallbacks.</p>
           <div class="proj-facts"><dl class="proj-metrics"><div><dt>7</dt><dd>agents</dd></div></dl><ul class="proj-feats" aria-label="Features"><li>Cost gate</li><li>Self-checking drafts</li><li>Keeps your CV layout</li><li>PDF export</li></ul></div>
           <ul class="proj-stack" aria-label="Built with"><li>Python</li><li>BeeAI</li><li>OpenRouter</li><li>Multi-agent</li></ul>
+          <span class="proj-cta" aria-hidden="true">Open the interactive demo <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
+        </div>
+       </div>
+      </article>
+      <article class="proj-card" data-cat="automation" style="--pa:#1A73E8;--pa-rgb:26,115,232" data-reveal>
+       <div class="proj-tilt">
+        <div class="proj-media" data-preview="Projects/ADK%20CRM%20Automation.html#preview">
+          <div class="proj-cover" aria-hidden="true"><span class="proj-blob"></span><span class="proj-blob b2"></span><img class="proj-icon" src="Projects/assets/adk-crm/crm-icon-256.png" alt="" loading="lazy"></div>
+          
+          <span class="proj-live" aria-hidden="true"><i></i>Live preview</span>
+        </div>
+        <div class="proj-body">
+          <div class="proj-meta"><span class="proj-cat">Automation</span><span>2026</span></div>
+          <h3 class="proj-title"><a class="proj-link" href="Projects/ADK%20CRM%20Automation.html">CRM Automation in Google Sheets</a></h3>
+          <p class="proj-tagline">15+ differently formatted provider sheets in, one clean table, a dashboard and commissions out.</p>
+          <p class="proj-desc">A telecom sales agency (ADK Telecom) gets its sales from many providers, each in its own sheet with its own layout. Apps Script inside Google Sheets reads them all, counts the services sold, calculates commissions by monthly level, and stops for a human decision whenever the data looks wrong instead of guessing. A custom menu runs it, a dashboard shows the result, and every rep gets a private file with only their own sales.</p>
+          <div class="proj-facts"><dl class="proj-metrics"><div><dt>15+</dt><dd>provider sheets</dd></div><div><dt>3,000+</dt><dd>lines of script</dd></div></dl><ul class="proj-feats" aria-label="Features"><li>Messy data → clean table</li><li>Dashboard</li><li>Never guesses</li><li>Private rep files</li></ul></div>
+          <ul class="proj-stack" aria-label="Built with"><li>Google Sheets</li><li>Apps Script</li><li>Sheet formulas</li></ul>
           <span class="proj-cta" aria-hidden="true">Open the interactive demo <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span>
         </div>
        </div>
