@@ -337,9 +337,7 @@ def render_projects():
        </div>
       </article>""")
 
-    count = f'<span class="proj-count">{len(projects):02d}</span>'
     head = section_head(s["kicker"], s["title_html"], s.get("subtitle"))
-    head = head.replace(f'{esc(s["kicker"])}</div>', f'{esc(s["kicker"])} {count}</div>', 1)
     return f"""<!-- ============ PROJECTS ============ -->
 <section class="section section-projects" id="projects">
   <div class="proj-backdrop" aria-hidden="true"></div>
